@@ -22,18 +22,16 @@ The program reads system CPU topology from:
 - `/sys/devices/system/cpu/` (Linux sysfs)
 - `/proc/cpuinfo`
 
-and builds a hierarchical model:
+and builds a **partially hierarchical topology model with orthogonal domains**:
 
 ```
-
 System
-└── NUMA Node
-└── Package (Socket / SoC)
-└── Compute Domain (CCD / DSU / LLC group)
-└── Core (P-core / E-core / ARM core)
-└── Thread (logical CPU)
-
-````
+├── NUMA Node(s)        (memory locality domains)
+├── Package(s)          (physical sockets / SoC)
+│     └── Compute Domain
+│           └── Core
+│                └── Thread (CPU)
+```
 
 ---
 
@@ -148,9 +146,9 @@ CPUs detected: 8
 === TOPOLOGY ===
 [system 0] CPUs=[] class= cost=0.00
   [numa 0] ...
-    [package 0] ...
-      [compute 0] ...
-        [core 0] CPUs=[0] class=p-core cost=1.00
+  [package 0] ...
+    [compute 0] ...
+      [core 0] CPUs=[0] class=p-core cost=1.00
 ```
 
 ---
@@ -173,7 +171,10 @@ Represents a single logical CPU with:
 A recursive tree structure:
 
 ```go
-System → NUMA → Package → Compute → Core → Thread
+System
+├── NUMA Domains (CPU grouping by memory locality)
+└── Package Domains
+      └── Compute → Core → Thread
 ```
 
 ---
@@ -195,7 +196,7 @@ This project is experimental and subject to hardware variance:
 
 * `cluster_id` may not exist on all systems
 * Linux virtualized environments may hide topology details
-* NUMA grouping is heuristic-based (`pkg/2`)
+* NUMA grouping is derived from Linux sysfs (`/sys/devices/system/cpu/cpuX/nodeY`) when available falls back to a default (single node) if not exposed
 * real-world CPU topology is not always fully exposed
 
 # 🛠 Requirements
