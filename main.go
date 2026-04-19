@@ -31,6 +31,7 @@ const (
 type CPUInfo struct {
 	ID        int
 	PkgID     int
+	NUMAID    int
 	CoreID    int
 	ClusterID int
 	LLCID     int
@@ -117,6 +118,24 @@ func readInt(path string) int {
 	return v
 }
 
+func readNUMAID(cpuPath string) int {
+	files, err := os.ReadDir(cpuPath)
+	if err != nil {
+		return -1
+	}
+
+	for _, f := range files {
+		if strings.HasPrefix(f.Name(), "node") {
+			idStr := strings.TrimPrefix(f.Name(), "node")
+			id, err := strconv.Atoi(idStr)
+			if err == nil {
+				return id
+			}
+		}
+	}
+	return -1
+}
+
 func readCPUInfo() []CPUInfo {
 	var cpus []CPUInfo
 
@@ -129,6 +148,7 @@ func readCPUInfo() []CPUInfo {
 		c := CPUInfo{ID: i}
 
 		c.PkgID = readInt(path + "/topology/physical_package_id")
+		c.NUMAID = readNUMAID(path)
 		c.CoreID = readInt(path + "/topology/core_id")
 		c.ClusterID = readInt(path + "/topology/cluster_id")
 		c.LLCID = readInt(path + "/topology/llc_id")
@@ -227,18 +247,20 @@ func buildTopology(cpus []CPUInfo) *Topology {
 		if pkg < 0 {
 			pkg = 0
 		}
+		pkgD  := getOrCreate(t.Root, PkgDomain, pkg)
+
+		numa := cpu.NUMAID
+		if numa < 0 {
+			numa = 0 // fallback if NUMA not available
+		}
+		numaD := getOrCreate(t.Root, NUMADomain, numa)
 
 		cluster := computeARMCluster(cpu)
 		core := cpu.CoreID
 		if core < 0 {
 			core = cpu.ID
 		}
-
-		numa := pkg / 2
-		numaD := getOrCreate(t.Root, NUMADomain, numa)
-
-		pkgD := getOrCreate(numaD, PkgDomain, pkg)
-
+		
 		class := classify(cpu.Vendor, cpu.Model)
 
 		key := fmt.Sprintf("pkg%d-cluster%d-class%s", pkg, cluster, class)
