@@ -1,0 +1,70 @@
+name: Go CI + E2E Tests (Multi-Arch)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # =========================
+  # UNIT TESTS (fast, stable)
+  # =========================
+  unit-tests:
+    name: Unit Tests (Mock CPU)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Download dependencies
+        run: go mod tidy
+
+      - name: Run unit tests
+        run: go test ./... -v
+
+  # =========================
+  # E2E TESTS (REAL CPU)
+  # =========================
+  e2e-tests:
+    name: E2E Tests (Real CPU - Multi Arch)
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest          # x86_64 (Intel/AMD)
+          - ubuntu-24.04-arm       # ARM64 (Graviton)
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Download dependencies
+        run: go mod tidy
+
+      # =========================
+      # Run ONLY E2E tests
+      # =========================
+      - name: Run E2E tests (real CPU topology)
+        run: go test -v -tags=e2e ./...
+
+      # =========================
+      # Optional: dump runtime info
+      # =========================
+      - name: Print CPU info (debug)
+        run: |
+          echo "CPU architecture:"
+          uname -m
+          echo "CPU details:"
+          lscpu || true
